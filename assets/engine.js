@@ -1864,12 +1864,13 @@ export class GameEngine {
             const novaAttackChance = Math.max(0, Math.min(1,
                 (monster.bossNovaAttackChance ?? 0) * speedScale +
                 (monster.bossEnraged ? 0.04 : 0)));
-            const beamAttackChance = Math.max(0, Math.min(1,
-                (monster.bossBeamAttackChance ?? 0) * speedScale +
-                (monster.bossEnraged ? 0.04 : 0)));
-            const drainAttackChance = Math.max(0, Math.min(1,
-                (monster.bossDrainAttackChance ?? 0) * speedScale +
-                (monster.bossEnraged ? 0.04 : 0)));
+            const beamBaseChance = Math.max(0, Math.min(1, (monster.bossBeamAttackChance ?? 0) * speedScale));
+            const drainBaseChance = Math.max(0, Math.min(1, (monster.bossDrainAttackChance ?? 0) * speedScale));
+            // Enrage improves a special move only after that difficulty has unlocked it.
+            const beamAttackChance = beamBaseChance > 0
+                ? Math.min(1, beamBaseChance + (monster.bossEnraged ? 0.04 : 0)) : 0;
+            const drainAttackChance = drainBaseChance > 0
+                ? Math.min(1, drainBaseChance + (monster.bossEnraged ? 0.04 : 0)) : 0;
             const specialAttacks = [];
             if (bossDistance >= 4 && bossDistance <= 8 && novaAttackChance > 0) {
                 specialAttacks.push({

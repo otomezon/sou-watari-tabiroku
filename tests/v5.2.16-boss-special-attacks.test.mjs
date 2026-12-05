@@ -19,6 +19,8 @@ function makeState(modeId, seed, bossPosition = { x: 5, y: 5 }, playerPosition =
     name: '特殊攻撃テストボス',
     x: bossPosition.x,
     y: bossPosition.y,
+    maxHp: profile.hp,
+    hp: profile.hp,
     exp: 10,
     boss: true,
     bossBalanceVersion: 4,
