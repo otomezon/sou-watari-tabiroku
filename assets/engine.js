@@ -257,7 +257,7 @@ function calculateFloorMonsterCalibration(
     // These are the actual level-up gains in checkLevelUp(), with all equipment slots empty.
     const playerHp = 34 + (playerLevel - 1) * 6;
     const playerAttack = 5 + (playerLevel - 1);
-    const playerDefense = 2 + Math.floor(playerLevel / 2);
+    const playerDefense = 3 + Math.floor(playerLevel / 2);
     const expectedPlayerPower = playerHp + playerAttack * 6 + playerDefense * 4;
     const targetRatio = openingRamp
         ? rampTargetResolver(modeId, targetFloor)
@@ -343,7 +343,7 @@ export function getLegacyFloorMonsterCalibration(modeId, floor, defeatRate = LEG
 export function createNewGame(seed = makeSeed(), modeId = 'beginner') {
     const random = new Random(seed);
     const mode = getModeConfig(modeId);
-    const player = { x: 0, y: 0, hp: 34, maxHp: 34, level: 1, exp: 0, baseAttack: 5, baseDefense: 2, hunger: MAX_HUNGER };
+    const player = { x: 0, y: 0, hp: 34, maxHp: 34, level: 1, exp: 0, baseAttack: 5, baseDefense: 3, hunger: MAX_HUNGER };
     const equipment = { weapon: null, shield: null, armor: null };
     const state = {
         schemaVersion: 12,
@@ -938,7 +938,7 @@ export function getAttack(state) {
     return Math.max(1, baseAttack + weaponBonus);
 }
 export function getDefense(state) {
-    const baseDefense = Number.isFinite(state?.player?.baseDefense) ? Math.max(0, state.player.baseDefense) : 2;
+    const baseDefense = Number.isFinite(state?.player?.baseDefense) ? Math.max(0, state.player.baseDefense) : 3;
     const shield = state?.equipment?.shield;
     const armor = state?.equipment?.armor;
     const shieldDurability = itemDurability(shield);
@@ -1922,7 +1922,7 @@ export class GameEngine {
         this.state.player.exp = 0;
         this.state.player.maxHp = 34;
         this.state.player.baseAttack = 5;
-        this.state.player.baseDefense = 2;
+        this.state.player.baseDefense = 3;
         this.state.inventory = [];
         this.state.gold = 0;
         this.state.groundGold = [];
