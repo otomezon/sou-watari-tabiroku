@@ -17,6 +17,16 @@ const DRAGON_BREATHS = Object.freeze({
 export function getDragonBreath(kind) {
     return DRAGON_BREATHS[kind] ?? null;
 }
+
+/**
+ * Exact damage values for enemy ranged attacks.
+ * These bypass enemy attack scaling, player defense, and damage variance.
+ */
+export const FIXED_RANGED_DAMAGE = Object.freeze({
+    dragonBreath: 8,
+    bossArea: 10,
+    bossNova: 12,
+});
 // Six depth bands provide distinct enemy families throughout the five campaigns.
 export const MONSTER_TIERS = [
     [
@@ -967,6 +977,15 @@ export class GameEngine {
     getCombatHitCount() { return this.combatHitCount; }
     getHunterLevelUpCount() { return this.hunterLevelUpCount; }
     getMonsterLevelUpCount() { return this.monsterLevelUpCount; }
+    beginPlayerAction() {
+        // Scope all event counters to the action that is about to run.
+        // This also clears stale level-up events when the action ends the run
+        // before finishAction() can enter the enemy phase.
+        this.combatDamageReceived = false;
+        this.combatHitCount = 0;
+        this.hunterLevelUpCount = 0;
+        this.monsterLevelUpCount = 0;
+    }
     constructor(state) {
         this.state = state;
         this.ensureBossArena();
@@ -1117,6 +1136,7 @@ export class GameEngine {
     move(direction) {
         if (this.state.status !== 'playing')
             return false;
+        this.beginPlayerAction();
         const delta = DIRECTION_DELTA[direction];
         if (!delta || !Number.isInteger(delta.x) || !Number.isInteger(delta.y) ||
             (delta.x === 0 && delta.y === 0)) {
@@ -1149,6 +1169,7 @@ export class GameEngine {
     wait() {
         if (this.state.status !== 'playing')
             return;
+        this.beginPlayerAction();
         this.state.message = 'その場で様子をうかがった。';
         this.finishAction(this.actionRandom());
     }
@@ -1159,6 +1180,7 @@ export class GameEngine {
     useItem(uid) {
         if (this.state.status !== 'playing')
             return false;
+        this.beginPlayerAction();
         const stack = this.state.inventory.find((entry) => entry.item.uid === uid && (entry.item.kind === 'potion' || entry.item.kind === 'food'));
         if (!stack)
             return false;
@@ -1191,6 +1213,7 @@ export class GameEngine {
     equip(uid) {
         if (this.state.status !== 'playing')
             return false;
+        this.beginPlayerAction();
         const index = this.state.inventory.findIndex((entry) => entry.item.uid === uid);
         if (index < 0)
             return false;
@@ -1210,6 +1233,7 @@ export class GameEngine {
     unequip(slot) {
         if (this.state.status !== 'playing')
             return false;
+        this.beginPlayerAction();
         const item = this.state.equipment[slot];
         if (!item)
             return false;
@@ -1402,10 +1426,6 @@ export class GameEngine {
     finishAction(random) {
         if (this.state.status !== 'playing')
             return;
-        this.combatDamageReceived = false;
-        this.combatHitCount = 0;
-        this.hunterLevelUpCount = 0;
-        this.monsterLevelUpCount = 0;
         this.activateShopkeeperIfStolen();
         this.enemyPhase(random);
         this.state.turn += 1;
@@ -1576,8 +1596,8 @@ export class GameEngine {
             }
         }
     }
-    attackPlayer(monster, random, damageMultiplier = 1, attackName = '攻撃', baseAttack = monster.attack) {
-        const damage = Math.max(1, Math.round(baseAttack * damageMultiplier) + random.int(-1, 1) - getDefense(this.state));
+    applyPlayerHit(monster, rawDamage, attackName) {
+        const damage = Math.max(1, Math.floor(Number(rawDamage) || 1));
         this.state.player.hp = Math.max(0, this.state.player.hp - damage);
         this.combatDamageReceived = true;
         this.combatHitCount += 1;
@@ -1589,14 +1609,19 @@ export class GameEngine {
         if (armorBreak)
             broken.push(armorBreak);
         const speedLabel = monster.actionSpeed === 'fast' ? '（連続攻撃）' : '';
-        this.state.message = `${this.state.message} ${monster.name}の${attackName}${speedLabel}！ ${damage} ダメージを受けた。${broken.length ? ` ${broken.join(' ')}` : ''}`.slice(0, 480);
+        this.state.message = `${this.state.message} ${monster.name}の${attackName}${speedLabel}！ ${damage} ダメージを受けた。${broken.length ? `${broken.join(' ')}` : ''}`.slice(0, 480);
+    }
+    attackPlayer(monster, random, damageMultiplier = 1, attackName = '攻撃', baseAttack = monster.attack) {
+        const damage = Math.max(1, Math.round(baseAttack * damageMultiplier) + random.int(-1, 1) - getDefense(this.state));
+        this.applyPlayerHit(monster, damage, attackName);
+    }
+    attackPlayerFixed(monster, fixedDamage, attackName = '遠距離攻撃') {
+        this.applyPlayerHit(monster, fixedDamage, attackName);
     }
     performElementalAreaAttack(monster, random, breath) {
         const center = { x: this.state.player.x, y: this.state.player.y };
         const cells = getLineCells(monster, center);
         const hitCells = new Set(cells.map(pointKey));
-        const breathAttack = monster.attack;
-        const damageBase = Math.max(1, Math.round(breathAttack * 0.60));
         this.state.elementalAreaEffect = {
             x: center.x, y: center.y, cells,
             element: breath.element, turn: this.state.turn + 1,
@@ -1610,7 +1635,7 @@ export class GameEngine {
         );
         const monsterMessages = [];
         for (const target of caughtMonsters) {
-            const damage = Math.max(1, damageBase + random.int(-1, 1) - target.defense);
+            const damage = FIXED_RANGED_DAMAGE.dragonBreath;
             target.hp -= damage;
             if (target.hp > 0) {
                 monsterMessages.push(`${target.name}に${damage}ダメージ`);
@@ -1632,7 +1657,7 @@ export class GameEngine {
         }
 
         this.state.message = `${monster.name}が${breath.name}を放った。${monsterMessages.length ? ` ${monsterMessages.join('、')}。` : ''}`;
-        this.attackPlayer(monster, random, 0.60, breath.name, breathAttack);
+        this.attackPlayerFixed(monster, FIXED_RANGED_DAMAGE.dragonBreath, breath.name);
     }
     performMonsterAction(monster, random) {
         if (monster.shopkeeper) {
@@ -1790,14 +1815,14 @@ export class GameEngine {
                 this.state.bossAreaEffect = {
                     x: this.state.player.x, y: this.state.player.y, radius: 2, turn: this.state.turn + 1,
                 };
-                this.attackPlayer(monster, random, 0.55 * phaseMultiplier, '大爆発');
+                this.attackPlayerFixed(monster, FIXED_RANGED_DAMAGE.bossNova, '大爆発');
                 return;
             }
             if (bossDistance >= 3 && bossDistance <= 6 && areaAttackChance > 0 && random.chance(areaAttackChance)) {
                 this.state.bossAreaEffect = {
                     x: this.state.player.x, y: this.state.player.y, radius: 1, turn: this.state.turn + 1,
                 };
-                this.attackPlayer(monster, random, 0.62 * phaseMultiplier, '範囲攻撃');
+                this.attackPlayerFixed(monster, FIXED_RANGED_DAMAGE.bossArea, '範囲攻撃');
                 return;
             }
             if (bossDistance > 14)
