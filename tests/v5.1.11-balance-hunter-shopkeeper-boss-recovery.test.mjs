@@ -217,7 +217,7 @@ test('legacy boss saves are rebalanced once while preserving the remaining HP ra
   assert.equal(state.monsters[0].hp, 80);
   assert.equal(state.monsters[0].attack, 14);
   assert.equal(state.monsters[0].defense, 4);
-  assert.equal(state.monsters[0].bossBalanceVersion, 3);
+  assert.equal(state.monsters[0].bossBalanceVersion, 4);
   assert.equal(state.monsters[0].bossSize, 2);
   assert.equal(state.monsters.length, 4);
   new GameEngine(state);
@@ -238,7 +238,7 @@ test('advanced bosses unlock the five-tile nova and a stronger low-HP phase', ()
   const boss = {
     id: 'expert-boss', kind: 'boss', name: '星喰らい',
     x: 5, y: 5, hp: 200, maxHp: 560, attack: 42, defense: 12,
-    exp: 760, boss: true, bossBalanceVersion: 3, bossSize: 4,
+    exp: 760, boss: true, bossBalanceVersion: 3, bossSize: 4, bossSummoned: true,
     bossAreaAttackChance: 0.45, bossNovaAttackChance: 0.20,
     bossEnrageThreshold: 0.45, bossEnrageAttackMultiplier: 1.22,
     actionSpeed: 'normal', actionProgress: 0,

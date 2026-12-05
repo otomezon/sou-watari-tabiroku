@@ -11,7 +11,7 @@ function makeBossState(seed) {
   const boss = {
     id: 'close-range-boss', kind: 'boss', name: '近接範囲ボス',
     x: 8, y: 5, hp: 316, maxHp: 316, attack: 25, defense: 8,
-    exp: 10, boss: true, bossBalanceVersion: 3, bossSize: 2,
+    exp: 10, boss: true, bossBalanceVersion: 4, bossSize: 2,
     bossAreaAttackChance: 0.38, bossNovaAttackChance: 0,
     bossEnrageThreshold: 0, bossEnrageAttackMultiplier: 1,
     actionSpeed: 'normal', actionProgress: 0,

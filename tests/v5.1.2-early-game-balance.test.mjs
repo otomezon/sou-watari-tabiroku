@@ -72,14 +72,14 @@ for (const modeId of MODE_ORDER) {
   });
 }
 
-test('5.2.15 app, manifest and cache stay aligned while historical release metadata remains intact', async () => {
+test('5.2.16 app, manifest and cache stay aligned while historical release metadata remains intact', async () => {
   const [main, manifest, sw, engine, storage, release] = await Promise.all([
     read('assets/main.js'), read('manifest.webmanifest'), read('sw.js'),
     read('assets/engine.js'), read('assets/storage.js'), read('RELEASE_v5.2.10.yaml'),
   ]);
-  assert.match(main, /APP_VERSION = '5.2.15'/);
-  assert.match(manifest, /"version": "5.2.15"/);
-  assert.match(sw, /sou-watari-tabiroku-v5-2-15/);
+  assert.match(main, /APP_VERSION = '5.2.16'/);
+  assert.match(manifest, /"version": "5.2.16"/);
+  assert.match(sw, /sou-watari-tabiroku-v5-2-16/);
   assert.match(engine, /schemaVersion: 12/);
   assert.match(storage, /state\.schemaVersion !== 12/);
   assert.match(release, /type: patch/);

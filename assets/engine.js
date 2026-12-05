@@ -26,6 +26,8 @@ export const FIXED_RANGED_DAMAGE = Object.freeze({
     dragonBreath: 8,
     bossArea: 10,
     bossNova: 12,
+    bossBeam: 8,
+    bossDrain: 9,
 });
 // Six depth bands provide distinct enemy families throughout the five campaigns.
 export const MONSTER_TIERS = [
@@ -868,9 +870,12 @@ function populateFloor(state, runRandom) {
             state.monsters.push({
                 id: `boss-${state.modeId}-${state.seed}`, kind: 'boss', name: formName,
                 x: bossPoint.x, y: bossPoint.y, hp, maxHp: hp, attack, defense: bossStats.defense,
-                exp: mode.bossExp, boss: true, bossBalanceVersion: 3, bossSize: bossStats.bossSize,
+                exp: mode.bossExp, boss: true, bossBalanceVersion: 4, bossSize: bossStats.bossSize,
                 bossVisualScale: bossStats.bossVisualScale, bossVisualStyle: bossStats.bossVisualStyle, bossAreaAttackChance: bossStats.bossAreaAttackChance,
-                bossNovaAttackChance: bossStats.bossNovaAttackChance, bossEnrageThreshold: bossStats.bossEnrageThreshold,
+                bossNovaAttackChance: bossStats.bossNovaAttackChance, bossBeamAttackChance: bossStats.bossBeamAttackChance,
+                bossBeamAttackName: bossStats.bossBeamAttackName, bossBeamElement: bossStats.bossBeamElement,
+                bossDrainAttackChance: bossStats.bossDrainAttackChance, bossEnrageSummonCount: bossStats.bossEnrageSummonCount,
+                bossSummoned: false, bossEnrageThreshold: bossStats.bossEnrageThreshold,
                 bossEnrageAttackMultiplier: bossStats.bossEnrageAttackMultiplier,
                 actionSpeed: form, actionProgress: 0, rareVariant: true,
             });
@@ -1051,7 +1056,7 @@ export class GameEngine {
         if (this.state.status !== 'playing' || this.state.floor !== mode.floors)
             return;
         const boss = this.state.monsters.find((monster) => monster.boss);
-        if (!boss || (boss.bossBalanceVersion === 3 && this.state.dungeon.bossArena))
+        if (!boss || (boss.bossBalanceVersion === 4 && this.state.dungeon.bossArena))
             return;
 
         const wasBossArena = this.state.dungeon.bossArena === true;
@@ -1070,9 +1075,15 @@ export class GameEngine {
         boss.bossVisualStyle = profile.bossVisualStyle;
         boss.bossAreaAttackChance = profile.bossAreaAttackChance;
         boss.bossNovaAttackChance = profile.bossNovaAttackChance;
+        boss.bossBeamAttackChance = profile.bossBeamAttackChance;
+        boss.bossBeamAttackName = profile.bossBeamAttackName;
+        boss.bossBeamElement = profile.bossBeamElement;
+        boss.bossDrainAttackChance = profile.bossDrainAttackChance;
+        boss.bossEnrageSummonCount = profile.bossEnrageSummonCount;
+        boss.bossSummoned = boss.bossSummoned === true;
         boss.bossEnrageThreshold = profile.bossEnrageThreshold;
         boss.bossEnrageAttackMultiplier = profile.bossEnrageAttackMultiplier;
-        boss.bossBalanceVersion = 3;
+        boss.bossBalanceVersion = 4;
         boss.actionSpeed = form;
         boss.name = form === 'slow' ? `${mode.bossName}・剛腕形態`
             : form === 'fast' ? `${mode.bossName}・疾風形態` : mode.bossName;
@@ -1618,6 +1629,46 @@ export class GameEngine {
     attackPlayerFixed(monster, fixedDamage, attackName = '遠距離攻撃') {
         this.applyPlayerHit(monster, fixedDamage, attackName);
     }
+    summonBossMinions(monster, random) {
+        const desiredCount = Math.max(0, Math.min(3, Math.floor(monster.bossEnrageSummonCount ?? 0)));
+        if (!desiredCount || monster.bossSummoned) return 0;
+        const size = monsterSize(monster);
+        const blocked = collectBlockedMonsterCells(this.state.monsters, monster.id);
+        blocked.add(pointKey(this.state.player));
+        const itemTiles = new Set([
+            ...(this.state.groundItems ?? []).map(pointKey),
+            ...(this.state.groundGold ?? []).map(pointKey),
+        ]);
+        const candidates = [];
+        for (let y = 1; y < this.state.dungeon.height - 1; y += 1) {
+            for (let x = 1; x < this.state.dungeon.width - 1; x += 1) {
+                const point = { x, y };
+                const key = pointKey(point);
+                if (!isWalkable(this.state.dungeon.tiles, point) || blocked.has(key) || itemTiles.has(key)) continue;
+                const bossDistance = distanceToFootprint(monster, point, size);
+                const playerDistance = Math.max(Math.abs(point.x - this.state.player.x), Math.abs(point.y - this.state.player.y));
+                if (bossDistance < 1 || bossDistance > 5 || playerDistance < 2) continue;
+                candidates.push(point);
+            }
+        }
+        const tier = MONSTER_TIERS[getModeConfig(this.state.modeId).maxMonsterTier - 1] ?? MONSTER_TIERS[0];
+        const summoned = [];
+        while (summoned.length < desiredCount && candidates.length) {
+            const pointIndex = random.int(0, candidates.length - 1);
+            const [point] = candidates.splice(pointIndex, 1);
+            const index = this.state.monsters.length;
+            const minion = createRegularMonster(
+                this.state, point, random, index, 1, random.pick(tier), 1, 0,
+            );
+            this.state.monsters.push(minion);
+            summoned.push(minion);
+        }
+        if (summoned.length) {
+            monster.bossSummoned = true;
+            this.state.message = `${this.state.message} ${monster.name}が星の眷属を${summoned.length}体召喚した！`.slice(0, 480);
+        }
+        return summoned.length;
+    }
     performElementalAreaAttack(monster, random, breath) {
         const center = { x: this.state.player.x, y: this.state.player.y };
         const cells = getLineCells(monster, center);
@@ -1797,31 +1848,109 @@ export class GameEngine {
                 monster.bossEnraged = true;
                 this.state.message = `${monster.name}が怒りに震え、攻撃が激しくなった！`;
             }
+            if (monster.bossEnraged && !monster.bossSummoned &&
+                (monster.bossEnrageSummonCount ?? 0) > 0) {
+                if (this.summonBossMinions(monster, random) > 0) return;
+            }
             const phaseMultiplier = monster.bossEnraged
                 ? (monster.bossEnrageAttackMultiplier ?? 1) : 1;
             const bossSize = monsterSize(monster);
             const bossDistance = distanceToFootprint(monster, this.state.player, bossSize);
             const adjacentToPlayer = isFootprintAdjacentToPoint(this.state.dungeon.tiles, monster, this.state.player, bossSize);
+            const speedScale = monster.actionSpeed === 'fast' ? 0.75 : 1;
             const areaAttackChance = Math.max(0, Math.min(1,
-                (monster.bossAreaAttackChance ?? 0) * (monster.actionSpeed === 'fast' ? 0.75 : 1) +
+                (monster.bossAreaAttackChance ?? 0) * speedScale +
                 (monster.bossEnraged ? 0.06 : 0)));
             const novaAttackChance = Math.max(0, Math.min(1,
-                (monster.bossNovaAttackChance ?? 0) * (monster.actionSpeed === 'fast' ? 0.75 : 1) +
+                (monster.bossNovaAttackChance ?? 0) * speedScale +
                 (monster.bossEnraged ? 0.04 : 0)));
-            if (bossDistance >= 4 && bossDistance <= 8 && novaAttackChance > 0 && random.chance(novaAttackChance)) {
-                this.state.bossAreaEffect = {
-                    x: this.state.player.x, y: this.state.player.y, radius: 2, turn: this.state.turn + 1,
-                };
-                this.attackPlayerFixed(monster, FIXED_RANGED_DAMAGE.bossNova, '大爆発');
-                return;
+            const beamAttackChance = Math.max(0, Math.min(1,
+                (monster.bossBeamAttackChance ?? 0) * speedScale +
+                (monster.bossEnraged ? 0.04 : 0)));
+            const drainAttackChance = Math.max(0, Math.min(1,
+                (monster.bossDrainAttackChance ?? 0) * speedScale +
+                (monster.bossEnraged ? 0.04 : 0)));
+            const specialAttacks = [];
+            if (bossDistance >= 4 && bossDistance <= 8 && novaAttackChance > 0) {
+                specialAttacks.push({
+                    chance: novaAttackChance,
+                    execute: () => {
+                        this.state.bossAreaEffect = {
+                            x: this.state.player.x, y: this.state.player.y, radius: 2, turn: this.state.turn + 1,
+                        };
+                        this.attackPlayerFixed(monster, FIXED_RANGED_DAMAGE.bossNova, '大爆発');
+                    },
+                });
             }
-            // Resolve the telegraphed sweep before melee so adjacent players are not exempt.
-            if (bossDistance >= 1 && bossDistance <= 6 && areaAttackChance > 0 && random.chance(areaAttackChance)) {
-                this.state.bossAreaEffect = {
-                    x: this.state.player.x, y: this.state.player.y, radius: 1, turn: this.state.turn + 1,
-                };
-                this.attackPlayerFixed(monster, FIXED_RANGED_DAMAGE.bossArea, '範囲攻撃');
-                return;
+            if (bossDistance >= 1 && bossDistance <= 4 && drainAttackChance > 0) {
+                specialAttacks.push({
+                    chance: drainAttackChance,
+                    execute: () => {
+                        this.state.message = `${monster.name}が生命を吸い上げた。`;
+                        this.attackPlayerFixed(monster, FIXED_RANGED_DAMAGE.bossDrain, '生命吸収');
+                        const healing = Math.min(
+                            Math.max(0, monster.maxHp - monster.hp),
+                            FIXED_RANGED_DAMAGE.bossDrain,
+                        );
+                        if (healing > 0) {
+                            monster.hp += healing;
+                            this.state.message = `${this.state.message} ${monster.name}のHPが${healing}回復した。`.slice(0, 480);
+                        }
+                    },
+                });
+            }
+            if (bossDistance >= 2 && bossDistance <= 7 && beamAttackChance > 0) {
+                const beamOrigin = monsterFootprintCells(monster).reduce((nearest, cell) => {
+                    const distance = Math.max(
+                        Math.abs(this.state.player.x - cell.x),
+                        Math.abs(this.state.player.y - cell.y),
+                    );
+                    return !nearest || distance < nearest.distance ? { point: cell, distance } : nearest;
+                }, null)?.point;
+                if (beamOrigin && hasLineOfSight(this.state.dungeon.tiles, beamOrigin, this.state.player)) {
+                    const cells = getLineCells(beamOrigin, this.state.player);
+                    specialAttacks.push({
+                        chance: beamAttackChance,
+                        execute: () => {
+                            this.state.elementalAreaEffect = {
+                                x: this.state.player.x, y: this.state.player.y, cells,
+                                element: monster.bossBeamElement ?? 'blizzard', turn: this.state.turn + 1,
+                            };
+                            const beamName = monster.bossBeamAttackName ?? '魔力光線';
+                            this.state.message = `${monster.name}が${beamName}を放った。`;
+                            this.attackPlayerFixed(monster, FIXED_RANGED_DAMAGE.bossBeam, beamName);
+                        },
+                    });
+                }
+            }
+            // Each boss action selects at most one special move to keep combined pressure bounded.
+            if (bossDistance >= 1 && bossDistance <= 6 && areaAttackChance > 0) {
+                specialAttacks.push({
+                    chance: areaAttackChance,
+                    execute: () => {
+                        this.state.bossAreaEffect = {
+                            x: this.state.player.x, y: this.state.player.y, radius: 1, turn: this.state.turn + 1,
+                        };
+                        this.attackPlayerFixed(monster, FIXED_RANGED_DAMAGE.bossArea, '範囲攻撃');
+                    },
+                });
+            }
+            if (specialAttacks.length) {
+                const totalMissChance = specialAttacks.reduce((product, attack) => product * (1 - attack.chance), 1);
+                if (random.chance(1 - totalMissChance)) {
+                    const totalWeight = specialAttacks.reduce((total, attack) => total + attack.chance, 0);
+                    let roll = random.int(0, 9999) / 10000 * totalWeight;
+                    let selected = specialAttacks.at(-1);
+                    for (const attack of specialAttacks) {
+                        roll -= attack.chance;
+                        if (roll < 0) {
+                            selected = attack;
+                            break;
+                        }
+                    }
+                    selected.execute();
+                    return;
+                }
             }
             if (adjacentToPlayer) {
                 this.attackPlayer(monster, random, phaseMultiplier);
