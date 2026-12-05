@@ -251,7 +251,7 @@ test('player level-up and received-hit cues share the start of the fanfare', asy
 
 test('dragon breath renderer displays the same path cells as collision logic', async () => {
   const [engine, renderer] = await Promise.all([read('assets/engine.js'), read('assets/renderer.js')]);
-  assert.match(engine, /const cells = getLineCells\(monster, center\)/);
+  assert.match(engine, /getEightDirectionLine\(monster, this\.state\.player\)/);
   assert.match(engine, /hitCells\.has\(pointKey\(cell\)\)/);
   assert.match(renderer, /Array\.isArray\(effect\.cells\)/);
   assert.match(renderer, /for \(const cell of cells\)/);
