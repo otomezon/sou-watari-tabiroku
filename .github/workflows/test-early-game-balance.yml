@@ -8,6 +8,8 @@ on:
       - 'tests/v5.2.14-ranged-fixed-damage-and-level-cues.test.mjs'
       - 'tests/v5.2.15-boss-close-range-special-attacks.test.mjs'
       - 'tests/v5.2.16-boss-special-attacks.test.mjs'
+      - 'tests/v5.1.13-dragon-breath-fixed-healing.test.mjs'
+      - 'tests/v5.1.16-campaign-levels-hunger-audio-breath.test.mjs'
       - '.github/workflows/test-early-game-balance.yml'
       - 'manifest.webmanifest'
       - 'sw.js'
