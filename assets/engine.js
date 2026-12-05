@@ -343,7 +343,7 @@ export function getLegacyFloorMonsterCalibration(modeId, floor, defeatRate = LEG
 export function createNewGame(seed = makeSeed(), modeId = 'beginner') {
     const random = new Random(seed);
     const mode = getModeConfig(modeId);
-    const player = { x: 0, y: 0, hp: 34, maxHp: 34, level: 1, exp: 0, baseAttack: 5, baseDefense: 3, hunger: MAX_HUNGER };
+    const player = { x: 0, y: 0, hp: 34, maxHp: 34, level: 1, exp: 0, baseAttack: 5, baseDefense: 3, initialDefenseBoostApplied: true, hunger: MAX_HUNGER };
     const equipment = { weapon: null, shield: null, armor: null };
     const state = {
         schemaVersion: 12,
