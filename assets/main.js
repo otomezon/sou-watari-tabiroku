@@ -6,7 +6,7 @@ import { getShopSellPrice, remainingShopGoods, unpaidShopGoods } from "./shop.js
 import { RenderManager } from "./renderer.js";
 import { DEFAULT_AUDIO_SETTINGS, SaveManager } from "./storage.js";
 import { DUNGEON_MODES, MODE_ORDER, getModeConfig } from "./modes.js";
-const APP_VERSION = '5.2.12';
+const APP_VERSION = '5.2.13';
 const ACTION_DELAY_MS = 65;
 const GAME_OVER_CROSSFADE_START_MS = 460;
 const GAME_OVER_CROSSFADE_MS = 760;
@@ -34,6 +34,7 @@ class GameApp {
     settings = { ...DEFAULT_AUDIO_SETTINGS };
     busy = false;
     async init() {
+        byId('app-version-label').textContent = `v${APP_VERSION}`;
         this.bindEvents();
         try {
             this.settings = await this.save.loadSettings();
@@ -89,8 +90,29 @@ class GameApp {
     registerServiceWorker() {
         if (!('serviceWorker' in navigator))
             return;
+        // Existing PWA tabs reload once the updated worker takes control.
+        if (navigator.serviceWorker.controller) {
+            navigator.serviceWorker.addEventListener('controllerchange', () => {
+                window.location.reload();
+            }, { once: true });
+        }
         window.addEventListener('load', () => {
-            void navigator.serviceWorker.register('./sw.js').then(async (registration) => {
+            void navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(async (registration) => {
+                // Check for a new worker on every app launch instead of relying only on the browser's update interval.
+                await registration.update();
+                const installing = registration.installing;
+                if (installing) {
+                    await new Promise((resolve) => {
+                        const finish = () => {
+                            if (installing.state === 'activated' || installing.state === 'redundant') {
+                                installing.removeEventListener('statechange', finish);
+                                resolve();
+                            }
+                        };
+                        installing.addEventListener('statechange', finish);
+                        finish();
+                    });
+                }
                 await navigator.serviceWorker.ready;
                 const worker = navigator.serviceWorker.controller ?? registration.active ?? registration.waiting;
                 const urls = performance.getEntriesByType('resource')
