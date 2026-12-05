@@ -238,7 +238,7 @@ test('advanced bosses unlock the five-tile nova and a stronger low-HP phase', ()
   const boss = {
     id: 'expert-boss', kind: 'boss', name: '星喰らい',
     x: 5, y: 5, hp: 200, maxHp: 560, attack: 42, defense: 12,
-    exp: 760, boss: true, bossBalanceVersion: 3, bossSize: 4, bossSummoned: true,
+    exp: 760, boss: true, bossBalanceVersion: 4, bossSize: 4, bossSummoned: true,
     bossAreaAttackChance: 0.45, bossNovaAttackChance: 0.20,
     bossEnrageThreshold: 0.45, bossEnrageAttackMultiplier: 1.22,
     actionSpeed: 'normal', actionProgress: 0,

@@ -1858,12 +1858,12 @@ export class GameEngine {
             const bossDistance = distanceToFootprint(monster, this.state.player, bossSize);
             const adjacentToPlayer = isFootprintAdjacentToPoint(this.state.dungeon.tiles, monster, this.state.player, bossSize);
             const speedScale = monster.actionSpeed === 'fast' ? 0.75 : 1;
-            const areaAttackChance = Math.max(0, Math.min(1,
-                (monster.bossAreaAttackChance ?? 0) * speedScale +
-                (monster.bossEnraged ? 0.06 : 0)));
-            const novaAttackChance = Math.max(0, Math.min(1,
-                (monster.bossNovaAttackChance ?? 0) * speedScale +
-                (monster.bossEnraged ? 0.04 : 0)));
+            const areaBaseChance = Math.max(0, Math.min(1, (monster.bossAreaAttackChance ?? 0) * speedScale));
+            const novaBaseChance = Math.max(0, Math.min(1, (monster.bossNovaAttackChance ?? 0) * speedScale));
+            const areaAttackChance = areaBaseChance > 0
+                ? Math.min(1, areaBaseChance + (monster.bossEnraged ? 0.06 : 0)) : 0;
+            const novaAttackChance = novaBaseChance > 0
+                ? Math.min(1, novaBaseChance + (monster.bossEnraged ? 0.04 : 0)) : 0;
             const beamBaseChance = Math.max(0, Math.min(1, (monster.bossBeamAttackChance ?? 0) * speedScale));
             const drainBaseChance = Math.max(0, Math.min(1, (monster.bossDrainAttackChance ?? 0) * speedScale));
             // Enrage improves a special move only after that difficulty has unlocked it.
