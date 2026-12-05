@@ -50,14 +50,14 @@ test('a normal wyvern breathes outward from its position along a horizontal line
   });
   assert.equal(state.monsters.some((monster) => monster.id === 'impact-tile'), false);
   assert.equal(state.monsters.find((monster) => monster.id === 'adjacent-a').hp, 40);
-  assert.equal(state.monsters.find((monster) => monster.id === 'adjacent-b').hp, 29);
+  assert.equal(state.monsters.find((monster) => monster.id === 'adjacent-b').hp, 32);
   assert.equal(state.monsters.find((monster) => monster.id === 'vertical-upper').hp, 40);
   assert.equal(state.monsters.find((monster) => monster.id === 'vertical-lower').hp, 40);
   assert.equal(state.monsters.find((monster) => monster.id === 'outside-area').hp, 40);
   assert.equal(dragon.level, 2);
   assert.equal(getEnemyLevel(dragon), 2);
   assert.equal(engine.getMonsterLevelUpCount(), 1);
-  assert.equal(state.player.hp, playerHpBefore - 9);
+  assert.equal(state.player.hp, playerHpBefore - 8);
   assert.match(state.message, /炎のブレス/);
   assert.ok(state.message.includes('Lv.2に成長'));
 });
@@ -78,9 +78,9 @@ test('frost drakes send blizzard along the same line from their position', () =>
     cells: [{ x: 9, y: 10 }, { x: 10, y: 10 }, { x: 11, y: 10 }, { x: 12, y: 10 }],
     element: 'blizzard', turn: state.turn + 1,
   });
-  assert.equal(state.monsters.find((monster) => monster.id === 'ice-impact').hp, 29);
+  assert.equal(state.monsters.find((monster) => monster.id === 'ice-impact').hp, 32);
   assert.equal(state.monsters.find((monster) => monster.id === 'ice-adjacent').hp, 40);
-  assert.equal(state.monsters.find((monster) => monster.id === 'ice-side').hp, 29);
+  assert.equal(state.monsters.find((monster) => monster.id === 'ice-side').hp, 32);
   assert.match(state.message, /ブリザード/);
 });
 

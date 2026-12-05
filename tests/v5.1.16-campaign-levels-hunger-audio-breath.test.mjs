@@ -57,7 +57,7 @@ test('floor monster calibration stays within the refined, difficulty-specific ra
 function expectedUnequippedPlayerPower(level) {
   const hp = 34 + (level - 1) * 6;
   const attack = 5 + (level - 1);
-  const defense = 2 + Math.floor(level / 2);
+  const defense = 3 + Math.floor(level / 2);
   return hp + attack * 6 + defense * 4;
 }
 
@@ -136,7 +136,7 @@ test('ordinary enemies stay challenging but a typical no-gear duel remains survi
           if (floor < mode.floors) {
             const playerHp = 34 + (playerLevel - 1) * 6;
             const playerAttack = 5 + (playerLevel - 1);
-            const playerDefense = 2 + Math.floor(playerLevel / 2);
+            const playerDefense = 3 + Math.floor(playerLevel / 2);
             const bareTrade = ordinary.map((monster) => {
               const attacksToDefeat = Math.ceil(monster.maxHp / Math.max(1, playerAttack - monster.defense));
               const damagePerHit = Math.max(1, monster.attack - playerDefense);

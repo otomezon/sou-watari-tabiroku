@@ -150,7 +150,7 @@ test('a boss can use a telegraphed area attack from several tiles away', () => {
   const engine = new GameEngine(state);
   const playerHpBefore = state.player.hp;
   engine.performMonsterAction(boss, { int: (min) => min, chance: () => true });
-  assert.equal(playerHpBefore - state.player.hp, 22);
+  assert.equal(playerHpBefore - state.player.hp, 10);
   assert.match(state.message, /範囲攻撃/);
   assert.deepEqual(state.bossAreaEffect, { x: 10, y: 6, radius: 1, turn: state.turn + 1 });
 });

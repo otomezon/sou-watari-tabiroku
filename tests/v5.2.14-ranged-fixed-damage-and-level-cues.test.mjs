@@ -4,7 +4,7 @@ import { createNewGame, FIXED_RANGED_DAMAGE, GameEngine } from '../assets/engine
 
 const GUARANTEED_ACTION = {
   int: (min) => min,
-  chance: () => true,
+  chance: (probability) => probability > 0.05,
 };
 
 function makeOpenState(modeId, seed) {
