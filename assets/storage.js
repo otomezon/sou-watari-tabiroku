@@ -243,6 +243,10 @@ export function migrateGameState(value) {
     if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].includes(sourceSchema) || !state.player || typeof state.player !== 'object')
         return null;
     const player = state.player;
+    // Existing saves receive the +1 initial-defense adjustment exactly once.
+    const baseDefense = Number.isInteger(player.baseDefense)
+        ? Math.min(1000, Math.max(0, player.baseDefense + (player.initialDefenseBoostApplied === true ? 0 : 1)))
+        : 3;
     const oldHunger = Number(player.hunger);
     const hunger = sourceSchema < 4
         ? Number.isInteger(oldHunger) && oldHunger >= 0 && oldHunger <= 100 ? Math.round(oldHunger * CURRENT_HUNGER_MAX / 100) : CURRENT_HUNGER_MAX
@@ -361,7 +365,7 @@ export function migrateGameState(value) {
         ...state,
         schemaVersion: 12,
         modeId: isDungeonModeId(state.modeId) ? state.modeId : 'beginner',
-        player: { ...player, hunger },
+        player: { ...player, hunger, baseDefense, initialDefenseBoostApplied: true },
         // v3.0.0 and older used a different decay cadence; start the new 5-action phase cleanly.
         // v3.1.0 saves preserve the accumulated phase across reloads.
         hungerDecayCounter: sourceSchema >= 8 && Number.isInteger(state.hungerDecayCounter) && Number(state.hungerDecayCounter) >= 0 && Number(state.hungerDecayCounter) <= 4
@@ -393,12 +397,13 @@ export class SaveManager {
         await transactionDone(tx);
         if (!result)
             return null;
+        const needsInitialDefenseMigration = result.state?.player?.initialDefenseBoostApplied !== true;
         const migrated = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].includes(Number(result.version)) ? migrateGameState(result.state) : null;
         if (!migrated || !validateGameState(migrated)) {
             await this.clear();
             throw new Error('セーブデータが破損しているか、未対応の形式です。新しい冒険を始めてください。');
         }
-        if (result.version !== 12)
+        if (result.version !== 12 || needsInitialDefenseMigration)
             await this.save(migrated);
         return migrated;
     }
