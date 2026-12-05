@@ -1800,11 +1800,8 @@ export class GameEngine {
             const phaseMultiplier = monster.bossEnraged
                 ? (monster.bossEnrageAttackMultiplier ?? 1) : 1;
             const bossSize = monsterSize(monster);
-            if (isFootprintAdjacentToPoint(this.state.dungeon.tiles, monster, this.state.player, bossSize)) {
-                this.attackPlayer(monster, random, phaseMultiplier);
-                return;
-            }
             const bossDistance = distanceToFootprint(monster, this.state.player, bossSize);
+            const adjacentToPlayer = isFootprintAdjacentToPoint(this.state.dungeon.tiles, monster, this.state.player, bossSize);
             const areaAttackChance = Math.max(0, Math.min(1,
                 (monster.bossAreaAttackChance ?? 0) * (monster.actionSpeed === 'fast' ? 0.75 : 1) +
                 (monster.bossEnraged ? 0.06 : 0)));
@@ -1818,11 +1815,16 @@ export class GameEngine {
                 this.attackPlayerFixed(monster, FIXED_RANGED_DAMAGE.bossNova, '大爆発');
                 return;
             }
-            if (bossDistance >= 3 && bossDistance <= 6 && areaAttackChance > 0 && random.chance(areaAttackChance)) {
+            // Resolve the telegraphed sweep before melee so adjacent players are not exempt.
+            if (bossDistance >= 1 && bossDistance <= 6 && areaAttackChance > 0 && random.chance(areaAttackChance)) {
                 this.state.bossAreaEffect = {
                     x: this.state.player.x, y: this.state.player.y, radius: 1, turn: this.state.turn + 1,
                 };
                 this.attackPlayerFixed(monster, FIXED_RANGED_DAMAGE.bossArea, '範囲攻撃');
+                return;
+            }
+            if (adjacentToPlayer) {
+                this.attackPlayer(monster, random, phaseMultiplier);
                 return;
             }
             if (bossDistance > 14)
