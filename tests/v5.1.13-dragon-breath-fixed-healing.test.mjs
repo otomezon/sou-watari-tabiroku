@@ -84,6 +84,39 @@ test('frost drakes send blizzard along the same line from their position', () =>
   assert.match(state.message, /ブリザード/);
 });
 
+test('a dragon does not breathe at an off-axis target and instead moves to reposition', () => {
+  const state = makeDragonState('wyvern', 0x51304);
+  state.player.x = 12;
+  state.player.y = 12;
+  const dragon = state.monsters[0];
+  const startingPosition = { x: dragon.x, y: dragon.y };
+  const playerHpBefore = state.player.hp;
+  const engine = new GameEngine(state);
+
+  engine.performMonsterAction(dragon, guaranteedBreath);
+
+  assert.equal(state.elementalAreaEffect, undefined);
+  assert.equal(state.player.hp, playerHpBefore);
+  assert.equal(state.message.includes('ブレス'), false);
+  assert.notDeepEqual({ x: dragon.x, y: dragon.y }, startingPosition);
+  assert.ok(Math.max(Math.abs(state.player.x - dragon.x), Math.abs(state.player.y - dragon.y)) <
+    Math.max(Math.abs(state.player.x - startingPosition.x), Math.abs(state.player.y - startingPosition.y)));
+});
+
+test('a dragon breathes diagonally when the player is exactly on a 45-degree line', () => {
+  const state = makeDragonState('wyvern', 0x51305);
+  state.player.x = 12;
+  state.player.y = 14;
+  const dragon = state.monsters[0];
+  const engine = new GameEngine(state);
+
+  engine.performMonsterAction(dragon, guaranteedBreath);
+
+  assert.deepEqual(state.elementalAreaEffect.cells, [
+    { x: 9, y: 11 }, { x: 10, y: 12 }, { x: 11, y: 13 }, { x: 12, y: 14 },
+  ]);
+});
+
 test('dragon breath cannot pass through walls', () => {
   const state = makeDragonState('wyvern', 0x51303);
   state.dungeon.tiles[10][10] = 0;
@@ -101,7 +134,7 @@ test('elemental attack warnings render the same origin-to-player cells used by c
     readFile(new URL('../assets/engine.js', import.meta.url), 'utf8'),
     readFile(new URL('../assets/renderer.js', import.meta.url), 'utf8'),
   ]);
-  assert.match(engine, /const cells = getLineCells\(monster, center\)/);
+  assert.match(engine, /const breathCells = breath \? getEightDirectionLine\(monster, this\.state\.player\) : null/);
   assert.match(engine, /hitCells\.has\(pointKey\(cell\)\)/);
   assert.match(renderer, /elementalAreaEffect\.turn === state\.turn/);
   assert.match(renderer, /Array\.isArray\(effect\.cells\)/);

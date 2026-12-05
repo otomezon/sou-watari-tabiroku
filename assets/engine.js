@@ -704,6 +704,15 @@ function getLineCells(from, to) {
     }
     return cells;
 }
+/** Return a rasterized path only when both points share one of the 8 grid directions. */
+function getEightDirectionLine(from, to) {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    if ((dx === 0 && dy === 0) ||
+        (dx !== 0 && dy !== 0 && Math.abs(dx) !== Math.abs(dy)))
+        return null;
+    return getLineCells(from, to);
+}
 function hasLineOfSight(tiles, from, to) {
     const steps = Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y));
     for (let index = 1; index < steps; index += 1) {
@@ -1669,9 +1678,9 @@ export class GameEngine {
         }
         return summoned.length;
     }
-    performElementalAreaAttack(monster, random, breath) {
+    performElementalAreaAttack(monster, random, breath, cells = getEightDirectionLine(monster, this.state.player)) {
         const center = { x: this.state.player.x, y: this.state.player.y };
-        const cells = getLineCells(monster, center);
+        if (!Array.isArray(cells) || !cells.length) return;
         const hitCells = new Set(cells.map(pointKey));
         this.state.elementalAreaEffect = {
             x: center.x, y: center.y, cells,
@@ -1901,15 +1910,19 @@ export class GameEngine {
                 });
             }
             if (bossDistance >= 2 && bossDistance <= 7 && beamAttackChance > 0) {
-                const beamOrigin = monsterFootprintCells(monster).reduce((nearest, cell) => {
-                    const distance = Math.max(
-                        Math.abs(this.state.player.x - cell.x),
-                        Math.abs(this.state.player.y - cell.y),
-                    );
-                    return !nearest || distance < nearest.distance ? { point: cell, distance } : nearest;
-                }, null)?.point;
-                if (beamOrigin && hasLineOfSight(this.state.dungeon.tiles, beamOrigin, this.state.player)) {
-                    const cells = getLineCells(beamOrigin, this.state.player);
+                const beamPath = monsterFootprintCells(monster)
+                    .map((point) => ({
+                        point,
+                        distance: Math.max(
+                            Math.abs(this.state.player.x - point.x),
+                            Math.abs(this.state.player.y - point.y),
+                        ),
+                        cells: getEightDirectionLine(point, this.state.player),
+                    }))
+                    .filter((entry) => entry.cells && entry.distance >= 2 && entry.distance <= 7)
+                    .sort((a, b) => a.distance - b.distance)[0];
+                if (beamPath && hasLineOfSight(this.state.dungeon.tiles, beamPath.point, this.state.player)) {
+                    const cells = beamPath.cells;
                     specialAttacks.push({
                         chance: beamAttackChance,
                         execute: () => {
@@ -1978,10 +1991,11 @@ export class GameEngine {
             return;
         }
         const breath = getDragonBreath(monster.kind);
-        if (breath && distance >= 2 && distance <= 6 &&
+        const breathCells = breath ? getEightDirectionLine(monster, this.state.player) : null;
+        if (breath && breathCells && distance >= 2 && distance <= 6 &&
             hasLineOfSight(this.state.dungeon.tiles, monster, this.state.player) &&
             random.chance(0.36)) {
-            this.performElementalAreaAttack(monster, random, breath);
+            this.performElementalAreaAttack(monster, random, breath, breathCells);
             return;
         }
         if (distance > 14)

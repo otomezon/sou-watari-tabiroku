@@ -137,3 +137,20 @@ test('an expert boss summons up to two minions once when it enters its enrage ph
   engine.performMonsterAction(boss, NEVER_SELECT_SPECIAL);
   assert.equal(state.monsters.filter((monster) => !monster.boss).length, 2);
 });
+
+test('a boss line beam does not fire at an off-axis target', () => {
+  const { state, boss } = makeState('intermediate', 0x521605, { x: 5, y: 5 }, { x: 10, y: 8 });
+  boss.bossAreaAttackChance = 0;
+  boss.bossNovaAttackChance = 0;
+  boss.bossDrainAttackChance = 0;
+  boss.bossBeamAttackChance = 1;
+  const engine = new GameEngine(state);
+  const playerHpBefore = state.player.hp;
+  const startingPosition = { x: boss.x, y: boss.y };
+
+  engine.performMonsterAction(boss, ALWAYS_SELECT_SPECIAL);
+
+  assert.equal(state.player.hp, playerHpBefore);
+  assert.equal(state.elementalAreaEffect, undefined);
+  assert.notDeepEqual({ x: boss.x, y: boss.y }, startingPosition);
+});
