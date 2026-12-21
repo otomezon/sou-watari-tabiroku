@@ -12,6 +12,7 @@ function makeState(player = { x: 20, y: 20 }) {
   state.player.y = player.y;
   state.groundItems = [];
   state.groundGold = [];
+  state.dungeon.stairs = null;
   state.monsters = [];
   return state;
 }
