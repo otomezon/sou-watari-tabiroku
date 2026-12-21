@@ -37,8 +37,11 @@ test('吸命個体 heals 25% of actual player HP lost, capped by its missing HP'
 
   new GameEngine(state).performMonsterAction(monster, predictableRandom);
 
+  const damageMatch = state.message.match(/(\\d+) ダメージを受けた/);
   const actualDamage = 20 - state.player.hp;
-  const expectedHealing = Math.floor(actualDamage * 0.25);
+  assert.ok(damageMatch, 'the monster should land an attack');
+  assert.equal(actualDamage, Number(damageMatch[1]));
+  const expectedHealing = Math.floor(Number(damageMatch[1]) * 0.25);
   assert.ok(actualDamage > 0);
   assert.equal(monster.hp, 50 + expectedHealing);
   assert.match(state.message, new RegExp(`生命を吸収し、HPが${expectedHealing}回復`));
