@@ -29,7 +29,7 @@ test('吸命個体 heals 25% of actual player HP lost, capped by its missing HP'
   const monster = {
     id: 'life-steal-test', kind: 'slime', name: '吸命のスライム',
     x: 5, y: 5, hp: 50, maxHp: 100, attack: 12, defense: 0,
-    exp: 30, boss: false, rareVariant: true, lifeStealRate: 0.25,
+    exp: 30, boss: false, floorBalanceVersion: 7, rareVariant: true, lifeStealRate: 0.25,
     actionSpeed: 'normal', actionProgress: 0,
   };
   state.player.hp = 20;
@@ -37,7 +37,7 @@ test('吸命個体 heals 25% of actual player HP lost, capped by its missing HP'
 
   new GameEngine(state).attackPlayer(monster, predictableRandom);
 
-  const damageMatch = state.message.match(/(\\d+) ダメージを受けた/);
+  const damageMatch = state.message.match(/(\d+) ダメージを受けた/);
   const actualDamage = 20 - state.player.hp;
   assert.ok(damageMatch, 'the monster should land an attack');
   assert.equal(actualDamage, Number(damageMatch[1]));
