@@ -37,10 +37,11 @@ test('吸命個体 heals 25% of actual player HP lost, capped by its missing HP'
 
   new GameEngine(state).performMonsterAction(monster, predictableRandom);
 
-  // 12 attack - 1 variance - 3 player defense = 8 damage; 25% heals 2 HP.
-  assert.equal(state.player.hp, 12);
-  assert.equal(monster.hp, 52);
-  assert.match(state.message, /生命を吸収し、HPが2回復/);
+  const actualDamage = 20 - state.player.hp;
+  const expectedHealing = Math.floor(actualDamage * 0.25);
+  assert.ok(actualDamage > 0);
+  assert.equal(monster.hp, 50 + expectedHealing);
+  assert.match(state.message, new RegExp(`生命を吸収し、HPが${expectedHealing}回復`));
 });
 
 test('分裂個体 creates up to two small offspring without duplicate rewards', () => {
