@@ -28,6 +28,7 @@ export const FIXED_RANGED_DAMAGE = Object.freeze({
     bossNova: 12,
     bossBeam: 8,
     bossDrain: 9,
+    starShot: 4,
 });
 // Six depth bands provide distinct enemy families throughout the five campaigns.
 export const MONSTER_TIERS = [
@@ -780,7 +781,7 @@ function createRegularMonster(state, point, random, index, progress, template, t
         actionSpeed: 'normal', actionProgress: 0, rareVariant: false,
     };
     const rarityRate = Number.isFinite(rareSpawnChanceOverride) ? rareSpawnChanceOverride : mode.rareMonsterChance;
-    const rarityRoll = random.next() * 0.062 / Math.max(0.001, rarityRate);
+    const rarityRoll = random.next() * 0.092 / Math.max(0.001, rarityRate);
     const canSpawnRare = canSpawnRareMonster(state.modeId);
     if (canSpawnRare && canSpawnMagicEater(state.modeId) && rarityRoll < 0.012) {
         monster.rareVariant = true;
@@ -821,6 +822,35 @@ function createRegularMonster(state, point, random, index, progress, template, t
         monster.name = `反響する${template.name}`;
         monster.defense += 2;
         monster.exp = Math.ceil(monster.exp * 2.35);
+    }
+    else if (canSpawnRare && rarityRoll < 0.072) {
+        monster.rareVariant = true;
+        monster.lifeStealRate = 0.25;
+        monster.name = `吸命の${template.name}`;
+        monster.hp = Math.ceil(monster.hp * 1.15);
+        monster.maxHp = monster.hp;
+        monster.defense += 1;
+        monster.exp = Math.ceil(monster.exp * 2.4);
+    }
+    else if (canSpawnRare && rarityRoll < 0.082) {
+        monster.rareVariant = true;
+        monster.splitVariant = true;
+        monster.name = `分裂する${template.name}`;
+        monster.hp = Math.ceil(monster.hp * 1.20);
+        monster.maxHp = monster.hp;
+        monster.attack = Math.max(1, Math.ceil(monster.attack * 0.90));
+        monster.exp = Math.ceil(monster.exp * 2.5);
+    }
+    else if (canSpawnRare && rarityRoll < 0.092) {
+        monster.rareVariant = true;
+        monster.starShotVariant = true;
+        monster.starShotCooldown = 0;
+        monster.name = `星弾の${template.name}`;
+        monster.hp = Math.ceil(monster.hp * 1.12);
+        monster.maxHp = monster.hp;
+        monster.attack = Math.max(1, Math.ceil(monster.attack * 0.90));
+        monster.defense += 1;
+        monster.exp = Math.ceil(monster.exp * 2.4);
     }
     return monster;
 }
@@ -1524,71 +1554,80 @@ export class GameEngine {
             return;
         }
         this.checkLevelUp();
-        const lootRoll = random.next();
-        const drops = getModeConfig(this.state.modeId);
-        const rareValuableDropChances = getRareValuableDropChances(this.state.modeId);
-        if (monster.hunterVariant) {
-            // 魔喰いは最も危険なレア個体。高確率で上位品質の装備・換金品を落とす。
-            let drop = null;
-            if (lootRoll < 0.28)
-                drop = createItem(this.state.floor, random, random.pick(['weapon', 'shield', 'armor']), this.state.modeId, 'premium');
-            else if (lootRoll < 0.28 + rareValuableDropChances.hunter)
-                drop = createItem(this.state.floor, random, 'valuable', this.state.modeId, 'premium');
-            else if (lootRoll < 0.28 + rareValuableDropChances.hunter + 0.06)
-                drop = createItem(this.state.floor, random, 'potion', this.state.modeId, 'premium');
-            else if (lootRoll < 0.28 + rareValuableDropChances.hunter + 0.06 + 0.03)
-                drop = createItem(this.state.floor, random, 'food', this.state.modeId, 'premium');
-            if (drop) {
+        if (!monster.splitOffspring) {
+            const lootRoll = random.next();
+            const drops = getModeConfig(this.state.modeId);
+            const rareValuableDropChances = getRareValuableDropChances(this.state.modeId);
+            if (monster.hunterVariant) {
+                // 魔喰いは最も危険なレア個体。高確率で上位品質の装備・換金品を落とす。
+                let drop = null;
+                if (lootRoll < 0.28)
+                    drop = createItem(this.state.floor, random, random.pick(['weapon', 'shield', 'armor']), this.state.modeId, 'premium');
+                else if (lootRoll < 0.28 + rareValuableDropChances.hunter)
+                    drop = createItem(this.state.floor, random, 'valuable', this.state.modeId, 'premium');
+                else if (lootRoll < 0.28 + rareValuableDropChances.hunter + 0.06)
+                    drop = createItem(this.state.floor, random, 'potion', this.state.modeId, 'premium');
+                else if (lootRoll < 0.28 + rareValuableDropChances.hunter + 0.06 + 0.03)
+                    drop = createItem(this.state.floor, random, 'food', this.state.modeId, 'premium');
+                if (drop) {
+                    this.state.groundItems.push({ ...findItemDropPoint(this.state, monster), item: drop });
+                    this.state.message += ` 魔喰いの豪華な戦利品 ${itemDisplayName(drop)}を落とした！`;
+                }
+            }
+            else if (monster.rareVariant) {
+                // 剛腕・俊敏も通常個体より豪華なプレミアム戦利品を持つ。
+                let drop = null;
+                if (lootRoll < 0.12)
+                    drop = createItem(this.state.floor, random, random.pick(['weapon', 'shield', 'armor']), this.state.modeId, 'premium');
+                else if (lootRoll < 0.12 + rareValuableDropChances.otherRare)
+                    drop = createItem(this.state.floor, random, 'valuable', this.state.modeId, 'premium');
+                else if (lootRoll < 0.12 + rareValuableDropChances.otherRare + 0.025)
+                    drop = createItem(this.state.floor, random, 'potion', this.state.modeId, 'premium');
+                else if (lootRoll < 0.12 + rareValuableDropChances.otherRare + 0.025 + 0.03)
+                    drop = createItem(this.state.floor, random, 'food', this.state.modeId, 'premium');
+                if (drop) {
+                    this.state.groundItems.push({ ...findItemDropPoint(this.state, monster), item: drop });
+                    this.state.message += ` 希少な戦利品 ${itemDisplayName(drop)}を落とした。`;
+                }
+            }
+            else if (lootRoll < drops.enemyDropEquipment) {
+                const gearKind = random.pick(['weapon', 'shield', 'armor']);
+                const drop = createItem(this.state.floor, random, gearKind, this.state.modeId);
                 this.state.groundItems.push({ ...findItemDropPoint(this.state, monster), item: drop });
-                this.state.message += ` 魔喰いの豪華な戦利品 ${itemDisplayName(drop)}を落とした！`;
+                this.state.message += ` ${itemDisplayName(drop)}を落とした。`;
+            }
+            else if (lootRoll < drops.enemyDropEquipment + drops.enemyDropValuable) {
+                const drop = createItem(this.state.floor, random, 'valuable', this.state.modeId);
+                this.state.groundItems.push({ ...findItemDropPoint(this.state, monster), item: drop });
+                this.state.message += `換金品 ${drop.name}を落とした。`;
+            }
+            else if (lootRoll < drops.enemyDropEquipment + drops.enemyDropValuable + drops.enemyDropPotion) {
+                const drop = createItem(this.state.floor, random, 'potion', this.state.modeId);
+                this.state.groundItems.push({ ...findItemDropPoint(this.state, monster), item: drop });
+                this.state.message += ` ${drop.name}を落とした。`;
+            }
+            else if (lootRoll < drops.enemyDropEquipment + drops.enemyDropValuable + drops.enemyDropPotion + drops.enemyDropFood) {
+                const drop = createItem(this.state.floor, random, 'food', this.state.modeId);
+                this.state.groundItems.push({ ...findItemDropPoint(this.state, monster), item: drop });
+                this.state.message += ` ${drop.name}を落とした。`;
+            }
+            if (random.chance(getGoldDropChance(drops.enemyDropGold, monster.rareVariant, this.state.modeId))) {
+                const goldBase = random.int(12 + this.state.floor * 3, 30 + this.state.floor * 7);
+                const amount = getGoldDropAmount(goldBase, monster.rareVariant, this.state.modeId);
+                const existing = this.state.groundGold.find((entry) => entry.x === monster.x && entry.y === monster.y);
+                if (existing)
+                    existing.amount += amount;
+                else
+                    this.state.groundGold.push({ x: monster.x, y: monster.y, amount });
+                this.state.message += ` ${amount}Gを落とした。`;
             }
         }
-        else if (monster.rareVariant) {
-            // 剛腕・俊敏も通常個体より豪華なプレミアム戦利品を持つ。
-            let drop = null;
-            if (lootRoll < 0.12)
-                drop = createItem(this.state.floor, random, random.pick(['weapon', 'shield', 'armor']), this.state.modeId, 'premium');
-            else if (lootRoll < 0.12 + rareValuableDropChances.otherRare)
-                drop = createItem(this.state.floor, random, 'valuable', this.state.modeId, 'premium');
-            else if (lootRoll < 0.12 + rareValuableDropChances.otherRare + 0.025)
-                drop = createItem(this.state.floor, random, 'potion', this.state.modeId, 'premium');
-            else if (lootRoll < 0.12 + rareValuableDropChances.otherRare + 0.025 + 0.03)
-                drop = createItem(this.state.floor, random, 'food', this.state.modeId, 'premium');
-            if (drop) {
-                this.state.groundItems.push({ ...findItemDropPoint(this.state, monster), item: drop });
-                this.state.message += ` 希少な戦利品 ${itemDisplayName(drop)}を落とした。`;
-            }
-        }
-        else if (lootRoll < drops.enemyDropEquipment) {
-            const gearKind = random.pick(['weapon', 'shield', 'armor']);
-            const drop = createItem(this.state.floor, random, gearKind, this.state.modeId);
-            this.state.groundItems.push({ ...findItemDropPoint(this.state, monster), item: drop });
-            this.state.message += ` ${itemDisplayName(drop)}を落とした。`;
-        }
-        else if (lootRoll < drops.enemyDropEquipment + drops.enemyDropValuable) {
-            const drop = createItem(this.state.floor, random, 'valuable', this.state.modeId);
-            this.state.groundItems.push({ ...findItemDropPoint(this.state, monster), item: drop });
-            this.state.message += `換金品 ${drop.name}を落とした。`;
-        }
-        else if (lootRoll < drops.enemyDropEquipment + drops.enemyDropValuable + drops.enemyDropPotion) {
-            const drop = createItem(this.state.floor, random, 'potion', this.state.modeId);
-            this.state.groundItems.push({ ...findItemDropPoint(this.state, monster), item: drop });
-            this.state.message += ` ${drop.name}を落とした。`;
-        }
-        else if (lootRoll < drops.enemyDropEquipment + drops.enemyDropValuable + drops.enemyDropPotion + drops.enemyDropFood) {
-            const drop = createItem(this.state.floor, random, 'food', this.state.modeId);
-            this.state.groundItems.push({ ...findItemDropPoint(this.state, monster), item: drop });
-            this.state.message += ` ${drop.name}を落とした。`;
-        }
-        if (random.chance(getGoldDropChance(drops.enemyDropGold, monster.rareVariant, this.state.modeId))) {
-            const goldBase = random.int(12 + this.state.floor * 3, 30 + this.state.floor * 7);
-            const amount = getGoldDropAmount(goldBase, monster.rareVariant, this.state.modeId);
-            const existing = this.state.groundGold.find((entry) => entry.x === monster.x && entry.y === monster.y);
-            if (existing)
-                existing.amount += amount;
+        if (monster.splitVariant) {
+            const splitCount = this.spawnSplitOffspring(monster, random);
+            if (splitCount > 0)
+                this.state.message = `${this.state.message} ${monster.name}が分裂し、小型個体が${splitCount}体現れた！`.slice(0, 480);
             else
-                this.state.groundGold.push({ x: monster.x, y: monster.y, amount });
-            this.state.message += ` ${amount}Gを落とした。`;
+                this.state.message = `${this.state.message} ${monster.name}は分裂しようとしたが、周囲に場所がなかった。`.slice(0, 480);
         }
     }
     enemyPhase(random) {
@@ -1632,11 +1671,77 @@ export class GameEngine {
         this.state.message = `${this.state.message} ${monster.name}の${attackName}${speedLabel}！ ${damage} ダメージを受けた。${broken.length ? `${broken.join(' ')}` : ''}`.slice(0, 480);
     }
     attackPlayer(monster, random, damageMultiplier = 1, attackName = '攻撃', baseAttack = monster.attack) {
+        const playerHpBefore = this.state.player.hp;
         const damage = Math.max(1, Math.round(baseAttack * damageMultiplier) + random.int(-1, 1) - getDefense(this.state));
         this.applyPlayerHit(monster, damage, attackName);
+        const dealtDamage = Math.max(0, playerHpBefore - this.state.player.hp);
+        const lifeStealRate = Number(monster.lifeStealRate);
+        if (dealtDamage > 0 && Number.isFinite(lifeStealRate) && lifeStealRate > 0) {
+            const missingHp = Math.max(0, Number(monster.maxHp) - Number(monster.hp));
+            const healing = Math.min(missingHp, Math.floor(dealtDamage * Math.min(1, lifeStealRate)));
+            if (healing > 0) {
+                monster.hp += healing;
+                this.state.message = `${this.state.message} ${monster.name}が生命を吸収し、HPが${healing}回復した。`.slice(0, 480);
+            }
+        }
     }
     attackPlayerFixed(monster, fixedDamage, attackName = '遠距離攻撃') {
         this.applyPlayerHit(monster, fixedDamage, attackName);
+    }
+    spawnSplitOffspring(monster, random) {
+        if (!monster || !Array.isArray(this.state.monsters) || !random || typeof random.int !== 'function')
+            return 0;
+        const blocked = collectBlockedMonsterCells(this.state.monsters);
+        blocked.add(pointKey(this.state.player));
+        if (this.state.dungeon.stairs)
+            blocked.add(pointKey(this.state.dungeon.stairs));
+        if (this.state.shop?.keeper)
+            blocked.add(pointKey(this.state.shop.keeper));
+        const itemTiles = new Set([
+            ...(this.state.groundItems ?? []).map(pointKey),
+            ...(this.state.groundGold ?? []).map(pointKey),
+        ]);
+        const offsets = [
+            { x: -1, y: -1 }, { x: 0, y: -1 }, { x: 1, y: -1 },
+            { x: -1, y: 0 },                         { x: 1, y: 0 },
+            { x: -1, y: 1 },  { x: 0, y: 1 },  { x: 1, y: 1 },
+        ];
+        const candidates = offsets
+            .map((offset) => ({ x: monster.x + offset.x, y: monster.y + offset.y }))
+            .filter((point) => {
+                const key = pointKey(point);
+                return isWalkable(this.state.dungeon.tiles, point) &&
+                    canStepBetween(this.state.dungeon.tiles, monster, point) &&
+                    !blocked.has(key) && !itemTiles.has(key);
+            });
+        const baseName = String(monster.name).replace(/^分裂する/, '');
+        let spawned = 0;
+        while (spawned < 2 && candidates.length > 0) {
+            const rawIndex = Math.floor(random.int(0, candidates.length - 1));
+            const pointIndex = Math.max(0, Math.min(candidates.length - 1, rawIndex));
+            const [point] = candidates.splice(pointIndex, 1);
+            const hp = Math.max(2, Math.ceil(monster.maxHp * 0.30));
+            const child = {
+                id: `${monster.id}-split-${spawned + 1}`,
+                kind: monster.kind,
+                name: `分裂体・${baseName}`,
+                x: point.x, y: point.y,
+                hp, maxHp: hp,
+                attack: Math.max(1, Math.ceil(monster.attack * 0.55)),
+                defense: Math.max(0, Math.floor(monster.defense * 0.5)),
+                exp: 0,
+                boss: false,
+                floorBalanceVersion: monster.floorBalanceVersion ?? FLOOR_MONSTER_BALANCE_VERSION,
+                actionSpeed: 'normal',
+                actionProgress: 0,
+                rareVariant: false,
+                splitOffspring: true,
+            };
+            this.state.monsters.push(child);
+            blocked.add(pointKey(point));
+            spawned += 1;
+        }
+        return spawned;
     }
     summonBossMinions(monster, random) {
         const desiredCount = Math.max(0, Math.min(3, Math.floor(monster.bossEnrageSummonCount ?? 0)));
@@ -1720,6 +1825,10 @@ export class GameEngine {
         this.attackPlayerFixed(monster, FIXED_RANGED_DAMAGE.dragonBreath, breath.name);
     }
     performMonsterAction(monster, random) {
+        const starShotWasCoolingDown = monster.starShotVariant === true &&
+            Number(monster.starShotCooldown) > 0;
+        if (starShotWasCoolingDown)
+            monster.starShotCooldown = Math.max(0, Math.floor(Number(monster.starShotCooldown)) - 1);
         if (monster.shopkeeper) {
             const dx = this.state.player.x - monster.x;
             const dy = this.state.player.y - monster.y;
@@ -1997,6 +2106,21 @@ export class GameEngine {
             random.chance(0.36)) {
             this.performElementalAreaAttack(monster, random, breath, breathCells);
             return;
+        }
+        if (monster.starShotVariant && !starShotWasCoolingDown) {
+            const shotCells = getEightDirectionLine(monster, this.state.player);
+            if (shotCells && distance >= 2 && distance <= 6 &&
+                hasLineOfSight(this.state.dungeon.tiles, monster, this.state.player)) {
+                // A two-action cooldown means the shooter fires once every three of its turns.
+                monster.starShotCooldown = 2;
+                this.state.elementalAreaEffect = {
+                    x: this.state.player.x, y: this.state.player.y,
+                    cells: shotCells, element: 'star', turn: this.state.turn + 1,
+                };
+                this.state.message = `${monster.name}が星弾を放った。`;
+                this.attackPlayerFixed(monster, FIXED_RANGED_DAMAGE.starShot, '星弾');
+                return;
+            }
         }
         if (distance > 14)
             return;

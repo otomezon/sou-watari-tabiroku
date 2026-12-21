@@ -246,6 +246,7 @@ export class RenderManager {
             ? effect.cells
             : [{ x: effect.x, y: effect.y }];
         const blizzard = effect.element === 'blizzard';
+        const star = effect.element === 'star';
         for (const cell of cells) {
             const screenX = (cell.x - originX) * TILE;
             const screenY = (cell.y - originY) * TILE;
@@ -253,9 +254,12 @@ export class RenderManager {
             const impactTile = cell.x === effect.x && cell.y === effect.y;
             ctx.fillStyle = blizzard
                 ? (impactTile ? 'rgba(83, 184, 239, .48)' : 'rgba(91, 177, 225, .25)')
-                : (impactTile ? 'rgba(237, 102, 43, .48)' : 'rgba(227, 117, 54, .25)');
+                : star
+                    ? (impactTile ? 'rgba(213, 174, 255, .58)' : 'rgba(158, 119, 225, .28)')
+                    : (impactTile ? 'rgba(237, 102, 43, .48)' : 'rgba(227, 117, 54, .25)');
             ctx.fillRect(screenX + 2, screenY + 2, TILE - 4, TILE - 4);
-            ctx.strokeStyle = blizzard ? 'rgba(183, 238, 255, .96)' : 'rgba(255, 195, 129, .96)';
+            ctx.strokeStyle = blizzard ? 'rgba(183, 238, 255, .96)' :
+                star ? 'rgba(237, 216, 255, .98)' : 'rgba(255, 195, 129, .96)';
             ctx.lineWidth = 2;
             ctx.strokeRect(screenX + 3, screenY + 3, TILE - 6, TILE - 6);
             ctx.fillStyle = blizzard ? 'rgba(222, 249, 255, .84)' : 'rgba(255, 231, 179, .84)';
@@ -499,8 +503,11 @@ export class RenderManager {
         if (monster.rareVariant) {
             const speed = monster.actionSpeed ?? 'normal';
             const reflective = Number(monster.reflectDamageRate) > 0;
-            const badge = monster.hunterVariant ? '狩' : reflective ? '↩' : speed === 'fast' ? 'Ⅱ' : speed === 'slow' ? '½' : '★';
-            ctx.fillStyle = monster.hunterVariant ? '#76528f' : reflective ? '#4e8d88' : speed === 'fast' ? '#9c574f' : speed === 'slow' ? '#607c91' : '#9b8050';
+            const lifeStealing = Number(monster.lifeStealRate) > 0;
+            const splitting = monster.splitVariant === true;
+            const starShot = monster.starShotVariant === true;
+            const badge = monster.hunterVariant ? '狩' : lifeStealing ? '吸' : splitting ? '分' : starShot ? '星' : reflective ? '↩' : speed === 'fast' ? 'Ⅱ' : speed === 'slow' ? '½' : '★';
+            ctx.fillStyle = monster.hunterVariant ? '#76528f' : lifeStealing ? '#9b4d67' : splitting ? '#9b7a42' : starShot ? '#7658a8' : reflective ? '#4e8d88' : speed === 'fast' ? '#9c574f' : speed === 'slow' ? '#607c91' : '#9b8050';
             ctx.fillRect(x + 20, y + 23, 11, 9);
             ctx.fillStyle = '#fff1cf';
             ctx.font = 'bold 8px sans-serif';
