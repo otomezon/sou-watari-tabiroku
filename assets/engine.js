@@ -1693,6 +1693,10 @@ export class GameEngine {
             return 0;
         const blocked = collectBlockedMonsterCells(this.state.monsters);
         blocked.add(pointKey(this.state.player));
+        if (this.state.dungeon.stairs)
+            blocked.add(pointKey(this.state.dungeon.stairs));
+        if (this.state.shop?.keeper)
+            blocked.add(pointKey(this.state.shop.keeper));
         const itemTiles = new Set([
             ...(this.state.groundItems ?? []).map(pointKey),
             ...(this.state.groundGold ?? []).map(pointKey),
