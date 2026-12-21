@@ -35,7 +35,7 @@ test('吸命個体 heals 25% of actual player HP lost, capped by its missing HP'
   state.player.hp = 20;
   state.monsters = [monster];
 
-  new GameEngine(state).performMonsterAction(monster, predictableRandom);
+  new GameEngine(state).attackPlayer(monster, predictableRandom);
 
   const damageMatch = state.message.match(/(\\d+) ダメージを受けた/);
   const actualDamage = 20 - state.player.hp;
