@@ -15,9 +15,9 @@ test('monster and 魔喰い level-ups play the exact same fanfare', () => {
   ]);
 
   tones.length = 0;
-  sound.playMonsterLevelUpFanfare(20);
+  sound.playMonsterLevelUpFanfare(10);
   const monsterTones = tones.map(([frequency, startAt, ...rest]) => [
-    frequency, Number((startAt - 20.018).toFixed(6)), ...rest,
+    frequency, Number((startAt - 10.018).toFixed(6)), ...rest,
   ]);
 
   assert.deepEqual(monsterTones, hunterTones,
